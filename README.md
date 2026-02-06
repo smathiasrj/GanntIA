@@ -1,6 +1,6 @@
 # Documentação Funcional - Gantt Intelligence System (v35.17)
 
-🚀 **Visualize o Gannt online:** [Clique aqui](https://smathiasrj.github.io/GanntIA/gantt_comJira.html)
+🚀 **Visualize o gráfico online:** <a href="https://smathiasrj.github.io/GanntIA/gantt_comJira.html" target="_blank">Clique aqui</a>
 
 ## 1. Visão Geral
 O **Gantt Intelligence** é uma ferramenta de agendamento e visualização de projetos baseada em navegador. Ele permite a importação de tarefas via CSV, gerenciamento de capacidade de recursos (Devs/QAs) e visualização em gráfico de Gantt com lógica de agendamento automático baseada em prioridades e restrições.
