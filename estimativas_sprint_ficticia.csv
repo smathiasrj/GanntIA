@@ -1,0 +1,9 @@
+ID;Depende;Data Inicio;Tasks;Issue (Pai);Tipo;Horas Estimadas
+100.1;;12/01/2026;[DEV] Desenvolver API de Autenticação Segura;PROJ-100 - Modulo de Login;Historia;16
+100.2;100.1;14/01/2026;[DEV] Integrar nova tela de Login com API;PROJ-100 - Modulo de Login;Historia;24
+100.3;100.2;19/01/2026;[QA] Criar cenários de teste automatizados Login;PROJ-100 - Modulo de Login;Historia;8
+101.1;;13/01/2026;[DEV] Ajustar protótipo do Dashboard Financeiro;PROJ-101 - Dashboard Cliente;Historia;8
+101.2;101.1;15/01/2026;[DEV] Refatorar componentes de gráficos;PROJ-101 - Dashboard Cliente;Historia;12
+101.3;101.2;20/01/2026;[QA] Executar testes regressivos no Dashboard;PROJ-101 - Dashboard Cliente;Historia;16
+102.1;;22/01/2026;[DEV] Otimização de queries de banco de dados;PROJ-102 - Performance;Historia;8
+102.2;102.1;23/01/2026;[QA] Validar tempo de resposta da API;PROJ-102 - Performance;Historia;4

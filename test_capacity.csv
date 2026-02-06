@@ -1,0 +1,5 @@
+ID;Depende;Data Inicio;Tasks;Issue (Pai);Tipo;Horas Estimadas
+1.1;;;[DEV] Task Prioridade 1;ST-01;Historia;8
+1.2;;;[DEV] Task Prioridade 2;ST-01;Historia;8
+1.3;;;[DEV] Task Prioridade 3;ST-01;Historia;8
+2.1;;;[DEV] Task Story 2 - Prio 4;ST-02;Historia;8

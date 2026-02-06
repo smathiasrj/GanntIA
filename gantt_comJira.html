@@ -1,0 +1,2048 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="Sandra Mathias">
+    <title>Tech Gantt Intelligence v35.17 - Capacity Export</title>
+    <style>
+        :root {
+            --brand-red: #cc092f;
+            --brand-blue: #0d47a1;
+            --brand-green: #2e7d32;
+            --block-color: #d32f2f;
+            --header-height: 80px;
+            --banner-height: 40px;
+            --row-height: 40px;
+            --day-width: 44px;
+
+            --sprint-color-1: #f3f4f6;
+            --sprint-color-2: #e5e7eb;
+
+            --color-story: #f39c12;
+            --color-dev: #2b7ae6;
+            --color-qa: #00897b;
+            --color-default: #7f8c8d;
+
+            --weekend-pattern: repeating-linear-gradient(45deg, #f9f9f9, #f9f9f9 5px, #f0f0f0 5px, #f0f0f0 10px);
+            --overload-bg: rgba(211, 47, 47, 0.15);
+            --idle-bg: rgba(56, 142, 60, 0.15);
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            background: #fff;
+            color: #333;
+        }
+
+        /* HEADER */
+        header {
+            padding: 0 20px;
+            background: white;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: var(--header-height);
+            flex-shrink: 0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            z-index: 20;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .title-block {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            line-height: 1.1;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .control-group label {
+            font-size: 10px;
+            font-weight: bold;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+
+        input,
+        button {
+            padding: 6px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .cap-input {
+            width: 50px;
+            border-color: #999;
+            font-weight: bold;
+            text-align: center;
+            color: var(--brand-red);
+        }
+
+        /* LEGENDA */
+        .legend {
+            display: flex;
+            gap: 12px;
+            font-size: 11px;
+            align-items: center;
+            margin-left: 15px;
+            padding-left: 15px;
+            border-left: 1px solid #ddd;
+            height: 40px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        button {
+            cursor: pointer;
+            transition: background 0.2s;
+            color: white;
+            border: none;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 8px 12px;
+        }
+
+        .btn-import {
+            background: var(--brand-blue);
+        }
+
+        .btn-import:hover {
+            background: #002171;
+        }
+
+        .btn-export {
+            background: var(--brand-green);
+        }
+
+        .btn-export:hover {
+            background: #1b5e20;
+        }
+
+        .btn-config {
+            background: #555;
+        }
+
+        .btn-config:hover {
+            background: #333;
+        }
+
+        .btn-jira {
+            background: #8e44ad;
+        }
+
+        .btn-jira:hover {
+            background: #6c3483;
+        }
+
+        /* BANNER */
+        #capacity-banner {
+            background-color: #e1f5fe;
+            border-bottom: 1px solid #81d4fa;
+            color: #0277bd;
+            font-size: 13px;
+            padding: 0 20px;
+            height: var(--banner-height);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-shrink: 0;
+            display: none;
+        }
+
+        /* MAIN LAYOUT */
+        #main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            border-top: 1px solid #ddd;
+            position: relative;
+        }
+
+        #list-panel {
+            width: 550px;
+            flex-shrink: 0;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            border-right: 2px solid #ccc;
+            z-index: 15;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .list-header {
+            height: 90px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #ccc;
+            display: flex;
+            align-items: flex-end;
+            padding-bottom: 5px;
+            font-weight: bold;
+            font-size: 12px;
+            color: #555;
+        }
+
+        .list-body {
+            flex: 1;
+            overflow-y: hidden;
+        }
+
+        .row {
+            height: var(--row-height);
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            font-size: 12px;
+            padding: 0 10px;
+            box-sizing: border-box;
+        }
+
+        .row:hover {
+            background-color: #f0f7ff;
+        }
+
+        .group-row {
+            background: #fff8f0;
+            color: #d35400;
+            font-weight: bold;
+            border-top: 1px solid #ffe0b2;
+        }
+
+        .block-row {
+            background: #fff5f5;
+            color: #c0392b;
+            cursor: pointer;
+        }
+
+        .block-row:hover {
+            background: #ffe0e0;
+        }
+
+        .c-id {
+            width: 45px;
+            text-align: center;
+            color: #999;
+            font-size: 11px;
+        }
+
+        .c-task {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            padding: 0 10px;
+        }
+
+        /* SLIM INPUTS */
+        .c-date,
+        .c-hrs {
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 2px;
+            width: auto;
+        }
+
+        .c-date input {
+            width: 105px;
+            height: 25px;
+            font-size: 12px;
+            padding: 0 5px;
+            margin: 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        .c-hrs input {
+            width: 35px;
+            height: 25px;
+            font-size: 12px;
+            text-align: center;
+            margin: 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background: white;
+            padding: 0;
+        }
+
+        .btn-reset {
+            background: none;
+            border: none;
+            color: #cc092f;
+            font-weight: bold;
+            font-size: 14px;
+            padding: 0;
+            visibility: hidden;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 2px;
+            transform: scale(0.9);
+            width: 20px;
+        }
+
+        .btn-add-block {
+            background: none;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            padding: 0 5px;
+            opacity: 0.6;
+            color: #c0392b;
+        }
+
+        .btn-add-block:hover {
+            opacity: 1;
+            transform: scale(1.1);
+        }
+
+        /* GANTT AREA */
+        #gantt-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #timeline-header-wrapper {
+            height: 90px;
+            background: white;
+            overflow: hidden;
+            position: relative;
+            border-bottom: 1px solid #ccc;
+            z-index: 10;
+        }
+
+        #timeline-header-content {
+            height: 100%;
+            position: relative;
+        }
+
+        .sprint-block {
+            position: absolute;
+            height: 60%;
+            top: 0;
+            border-right: 1px solid #ccc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: #444;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .sprint-odd {
+            background-color: var(--sprint-color-1);
+        }
+
+        .sprint-even {
+            background-color: var(--sprint-color-2);
+        }
+
+        .sprint-dates {
+            font-size: 9px;
+            font-weight: normal;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        .day-block {
+            display: inline-block;
+            width: var(--day-width);
+            height: 100%;
+            border-right: 1px solid #eee;
+            font-size: 10px;
+            text-align: center;
+            line-height: 35px;
+            color: #777;
+            box-sizing: border-box;
+            position: relative;
+            top: 60%;
+            height: 40%;
+        }
+
+        .weekend-header {
+            background: #f0f0f0;
+            color: #aaa;
+        }
+
+        .holiday-header {
+            background: #ffe6e6;
+            color: #a00;
+        }
+
+        .overload-header {
+            border-bottom: 3px solid #d32f2f;
+            color: #d32f2f;
+            background: #fff0f0;
+        }
+
+        .idle-header {
+            border-bottom: 3px solid #388e3c;
+            color: #388e3c;
+            background: #f1f8e9;
+        }
+
+        #gantt-body-scroll {
+            flex: 1;
+            overflow: auto;
+            position: relative;
+        }
+
+        #gantt-bg-grid {
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .grid-column {
+            width: var(--day-width);
+            height: 100%;
+            border-right: 1px solid #f0f0f0;
+            position: absolute;
+            top: 0;
+        }
+
+        .grid-weekend {
+            background: var(--weekend-pattern);
+            border-left: 1px dashed #ccc;
+            border-right: 1px dashed #ccc;
+        }
+
+        .grid-overload {
+            background-color: var(--overload-bg);
+        }
+
+        .grid-idle {
+            background-color: var(--idle-bg);
+        }
+
+        .gantt-bars-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .bar {
+            position: absolute;
+            height: 26px;
+            top: 7px;
+            border-radius: 4px;
+            color: white;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            padding-left: 8px;
+            overflow: hidden;
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            z-index: 2;
+            cursor: pointer;
+            pointer-events: auto;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        .bar:hover {
+            filter: brightness(1.1);
+            z-index: 5;
+        }
+
+        .bar-dev {
+            background: var(--color-dev);
+        }
+
+        .bar-qa {
+            background: var(--color-qa);
+        }
+
+        .bar-block {
+            background: repeating-linear-gradient(45deg, #c0392b, #c0392b 10px, #e74c3c 10px, #e74c3c 20px);
+            border: 1px solid #a93226;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .bar-story {
+            background: var(--color-story);
+            height: 12px;
+            top: 14px;
+            border-radius: 6px;
+            opacity: 0.9;
+            z-index: 1;
+            color: #000;
+            font-size: 10px;
+            font-weight: normal;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 5px;
+            text-shadow: none;
+        }
+
+        .bar-default {
+            background: var(--color-default);
+        }
+
+        /* TOOLTIP PADRONIZADO */
+        #tooltip {
+            position: fixed;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            display: none;
+            pointer-events: none;
+            z-index: 1000;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            border-left: 4px solid var(--brand-red);
+            line-height: 1.5;
+        }
+
+        #empty-state {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: #888;
+        }
+
+        /* MODALS */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 20px;
+            width: 500px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal h3 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .rule-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 12px;
+            color: #555;
+        }
+
+        .rule-list li {
+            margin-bottom: 8px;
+            padding-left: 10px;
+            border-left: 3px solid #ddd;
+        }
+
+        .rule-list strong {
+            color: #000;
+        }
+
+        footer {
+            height: 40px;
+            background: #f8f9fa;
+            border-top: 1px solid #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: #777;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="header-left">
+            <div class="title-block">
+                <h2 style="margin:0; color:#333; font-size: 1.4rem;">Gantt Intelligence</h2>
+            </div>
+            <div style="width:1px; background:#ddd; height:40px; margin:0 5px;"></div>
+
+            <div class="control-group">
+                <label>Início</label>
+                <input type="date" id="projectStart">
+            </div>
+
+            <div class="control-group">
+                <label>Sprint #</label>
+                <input type="number" id="startSprint" class="cap-input" value="1" min="1">
+            </div>
+
+            <div class="control-group"><label style="color:var(--color-dev)">Devs</label><input type="number"
+                    id="capDev" class="cap-input" value="2" min="1"></div>
+            <div class="control-group"><label style="color:var(--color-qa)">QAs</label><input type="number" id="capQa"
+                    class="cap-input" value="1" min="1"></div>
+            <div class="control-group"><label>Hrs/Dia</label><input type="number" id="hoursPerDay" class="cap-input"
+                    value="8" style="color:#333;"></div>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="dot" style="background:var(--color-dev)"></div>DEV
+                </div>
+                <div class="legend-item">
+                    <div class="dot" style="background:var(--color-qa)"></div>QA
+                </div>
+                <div class="legend-item">
+                    <div class="dot" style="background:var(--block-color)"></div>BLOCK
+                </div>
+                <div class="legend-item">
+                    <div class="dot" style="background:var(--overload-bg); border:1px solid red;"></div>Sobrecarga
+                </div>
+                <div class="legend-item">
+                    <div class="dot" style="background:var(--idle-bg); border:1px solid green;"></div>Ociosidade
+                </div>
+            </div>
+        </div>
+        <div class="header-right">
+            <button class="btn-import" onclick="openImportGuide()">📂 Importar CSV</button>
+            <button class="btn-export" onclick="exportToCSV()">💾 Exportar</button>
+            <button class="btn-jira" onclick="exportJiraTimeline()">📄 Jira Visual</button>
+            <button class="btn-config" onclick="document.getElementById('configModal').style.display='flex'">⚙️ Cap.
+                Extra</button>
+        </div>
+        <input type="file" id="fileInput" accept=".csv" style="display: none;" onchange="handleFileSelect(event)">
+    </header>
+
+    <div id="capacity-banner"></div>
+
+    <div id="main">
+        <div id="list-panel">
+            <div class="list-header">
+                <div class="c-id">ID</div>
+                <div class="c-task">Tarefa / História</div>
+                <div class="c-date" style="padding-left: 5px;">Início / Reset</div>
+                <div class="c-hrs">Hrs</div>
+            </div>
+            <div class="list-body" id="listBody"></div>
+        </div>
+        <div id="gantt-panel">
+            <div id="timeline-header-wrapper">
+                <div id="timeline-header-content">
+                    <div class="sprint-layer" id="sprintHeader"></div>
+                </div>
+            </div>
+            <div id="gantt-body-scroll">
+                <div id="gantt-bg-grid"></div>
+                <div id="gantt-bars-layer" class="gantt-bars-layer"></div>
+                <div id="empty-state">
+                    <h3>Aguardando Dados</h3>
+                    <p>Clique em <b>Importar CSV</b> para começar.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tooltip"></div>
+
+    <div id="configModal" class="modal">
+        <div class="modal-content">
+            <h3>Adicionar Capacidade Extra</h3>
+            <label style="font-size:11px; font-weight:bold; margin-bottom:5px;">Regras (1 por linha):</label>
+            <p style="font-size:11px; color:#666;">
+                Formato: ROLE, DATA_INICIO, DATA_FIM, QTD_ADICIONAL<br>
+                Ex: DEV, 2026-01-19, 2026-01-19, 1 <br>
+                (Isto soma +1 Dev aos existentes neste dia)
+            </p>
+            <textarea id="capacityInput"
+                style="width:100%; height:100px; font-family:monospace; border:1px solid #ccc; padding:8px; box-sizing:border-box;"></textarea>
+            <div style="text-align:right; margin-top:10px;">
+                <button onclick="applyConfig()"
+                    style="background:var(--brand-red); border:none; padding:8px 16px;">Salvar</button>
+                <button onclick="document.getElementById('configModal').style.display='none'"
+                    style="background:#aaa; border:none; padding:8px 16px; margin-left:10px;">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="importGuideModal" class="modal">
+        <div class="modal-content">
+            <h3>📂 Guia de Importação CSV</h3>
+            <p>Para garantir que o cronograma funcione corretamente, seu arquivo CSV deve seguir estritamente o formato
+                abaixo:</p>
+
+            <div
+                style="background:#f8f9fa; padding:10px; border:1px solid #ddd; border-radius:4px; font-family:monospace; font-size:11px; margin-bottom:15px;">
+                <strong>Cabeçalho:</strong><br>
+                ID, Depende, Data Inicio, Tasks, Issue (Pai), Tipo, Horas Estimadas<br><br>
+                <strong>Exemplo de Linha (Task):</strong><br>
+                1821.1, , 08/12/2025, "Desenvolver API", PLTCIAM-1821, TASK, 20<br><br>
+                <strong>Exemplo de Linha (Block):</strong><br>
+                B-01, , 15/12/2025, "Jira Fora do Ar", PLTCIAM-1821, BLOCK, 0
+            </div>
+
+            <ul class="rule-list">
+                <li><strong>Separador:</strong> O sistema detecta vírgula (,) ou ponto-e-vírgula (;).</li>
+                <li><strong>Datas:</strong> Formato dd/mm/aaaa ou aaaa-mm-dd.</li>
+                <li><strong>Aspas:</strong> Use aspas duplas "" se o nome da tarefa contiver vírgulas.</li>
+            </ul>
+
+            <div style="text-align:right; margin-top:20px;">
+                <button onclick="triggerFileSelect()"
+                    style="background:var(--brand-blue); border:none; padding:8px 16px;">Entendi, Selecionar
+                    Arquivo</button>
+                <button onclick="document.getElementById('importGuideModal').style.display='none'"
+                    style="background:#aaa; border:none; padding:8px 16px; margin-left:10px;">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="helpModal" class="modal">
+        <div class="modal-content">
+            <h3>📋 Regras de Negócio do Sistema</h3>
+            <ul class="rule-list">
+                <li><strong>1. Gestão de Dados (CSV)</strong>
+                    <br>Exportação mantém o histórico manual. Nome do arquivo inclui data e hora (yyyymmdd-hhmm).
+                    <br><b>Novo:</b> Regras de capacidade extra são salvas no final do CSV e restauradas na importação.
+                </li>
+                <li><strong>2. Capacidade e Carga</strong>
+                    <br>Ociosidade (Verde) e Sobrecarga (Vermelho) são calculadas baseadas na Capacidade Padrão + Extra.
+                    <br>A regra de capacidade agora é <b>SOMATÓRIA</b> (Adicional).
+                    <br>Tooltip na timeline mostra o detalhe (ex: "Falta 1 Dev").
+                </li>
+                <li><strong>3. Blocks (Impedimentos)</strong>
+                    <br>Linhas vermelhas que não somam horas na história.
+                    <br>Possuem horas editáveis na grade. Reset volta para o original.
+                    <br>Se excluídos, não são exportados.
+                    <br>Visivelmente posicionados logo abaixo da História.
+                </li>
+                <li><strong>4. Visualização da História</strong>
+                    <br>Barra Laranja cobre visualmente do início do primeiro item até o fim do último (pixel a pixel).
+                    <br>Exibe apenas "Dias Corridos" no rótulo.
+                </li>
+                <li><strong>5. Agendamento (Prioridades)</strong>
+                    <br>1º: Data Manual (Input ou CSV) > 2º: Dependência > 3º: Pai > 4º: Início Projeto.
+                </li>
+            </ul>
+            <div style="text-align:right; margin-top:20px;">
+                <button onclick="document.getElementById('helpModal').style.display='none'"
+                    style="background:#333; border:none; padding:8px 16px;">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="blockModal" class="modal">
+        <div class="modal-content" style="width:400px;">
+            <h3 style="color:#c0392b;">⚠️ Gerenciar Impedimento</h3>
+            <input type="hidden" id="blockParentId">
+            <input type="hidden" id="blockEditingId">
+            <div style="margin-bottom:10px;">
+                <label style="display:block; font-size:12px; font-weight:bold;">ID do Bloqueio:</label>
+                <input type="text" id="blockCustomId" placeholder="Ex: B-QA1"
+                    style="width:100%; box-sizing:border-box; font-family:monospace; font-weight:bold;">
+            </div>
+            <div style="margin-bottom:10px;">
+                <label style="display:block; font-size:12px; font-weight:bold;">Motivo:</label>
+                <input type="text" id="blockName" placeholder="Ex: Aguardando DevOps"
+                    style="width:100%; box-sizing:border-box;">
+            </div>
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <div style="flex:1"><label style="display:block; font-size:12px;">Início:</label><input type="date"
+                        id="blockStart" style="width:100%; box-sizing:border-box;"></div>
+                <div style="flex:1"><label style="display:block; font-size:12px;">Fim (Opcional):</label><input
+                        type="date" id="blockEnd" style="width:100%; box-sizing:border-box;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+                <button id="btnDeleteBlock" onclick="deleteBlock()"
+                    style="background:#333; border:none; padding:8px 16px; display:none;">🗑️ Excluir</button>
+                <div>
+                    <button onclick="saveBlock()"
+                        style="background:#c0392b; border:none; padding:8px 16px;">Salvar</button>
+                    <button onclick="document.getElementById('blockModal').style.display='none'"
+                        style="background:#aaa; border:none; padding:8px 16px; margin-left:10px;">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="jiraExportModal" class="modal">
+        <div class="modal-content" style="width: 700px;">
+            <h3>Código Visual para Jira Gadget</h3>
+            <p style="font-size:12px; color:#666; margin-bottom:10px;">Copie o código abaixo e cole no gadget "Texto" ou
+                "HTML" do seu painel Jira.</p>
+            <textarea id="jiraCodeOutput"
+                style="width:100%; height:300px; font-family:monospace; border:1px solid #ccc; padding:8px; box-sizing:border-box; font-size:11px;"
+                readonly></textarea>
+            <div style="text-align:right; margin-top:10px;">
+                <button onclick="copyJiraCode()"
+                    style="background:var(--brand-blue); border:none; padding:8px 16px;">Copiar Código</button>
+                <button onclick="document.getElementById('jiraExportModal').style.display='none'"
+                    style="background:#aaa; border:none; padding:8px 16px; margin-left:10px;">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>© 2026 Tech Gantt Intelligence - v35.17 (Capacity Export)</footer>
+
+    <script>
+        // --- ASSINATURA DO DESENVOLVEDOR (NÃO REMOVER) ---
+        const _DEV_SIGNATURE = "Sandra Mathias";
+        console.info(`Tech Gantt Intelligence - Desenvolvido por ${_DEV_SIGNATURE}`);
+        // --------------------------------------------------
+
+        // --- UTILITÁRIO: PEGAR SEGUNDA-FEIRA ATUAL ---
+        function getCurrentMonday() {
+            const d = new Date();
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Ajusta se for Domingo
+            return new Date(d.setDate(diff));
+        }
+
+        const holidays = ['2025-12-25', '2026-01-01'];
+        // Sprints geradas dinamicamente
+
+        let tasks = [];
+        let capacityRules = [];
+        let manualDates = {};
+        let storyDates = {};
+        let blockOrigins = {};
+        const pxPerDay = 44;
+
+        const dom = {
+            list: document.getElementById('listBody'),
+            sprintH: document.getElementById('sprintHeader'),
+            ganttBgGrid: document.getElementById('gantt-bg-grid'),
+            ganttBarsLayer: document.getElementById('gantt-bars-layer'),
+            scrollBody: document.getElementById('gantt-body-scroll'),
+            headerContent: document.getElementById('timeline-header-content'),
+            tooltip: document.getElementById('tooltip'),
+            capacityInput: document.getElementById('capacityInput'),
+            start: document.getElementById('projectStart'),
+            sprintNum: document.getElementById('startSprint'), // Novo Campo
+            hours: document.getElementById('hoursPerDay'),
+            capDev: document.getElementById('capDev'),
+            capQa: document.getElementById('capQa'),
+            capBanner: document.getElementById('capacity-banner'),
+            emptyState: document.getElementById('empty-state')
+        };
+
+        // --- MODAL CONTROLS ---
+        function openHelp() { document.getElementById('helpModal').style.display = 'flex'; }
+        function openImportGuide() { document.getElementById('importGuideModal').style.display = 'flex'; }
+        function triggerFileSelect() {
+            document.getElementById('importGuideModal').style.display = 'none';
+            document.getElementById('fileInput').click();
+        }
+
+        // --- UTILS ---
+        function makeDate(str) {
+            if (!str || str.trim() === '') return null;
+            if (str.includes('/')) {
+                const parts = str.split('/');
+                const [d, m, y] = parts.map(Number);
+                return new Date(y, m - 1, d, 0, 0, 0);
+            }
+            if (str.includes('-')) {
+                const parts = str.split('-');
+                const [y, m, d] = parts.map(Number);
+                return new Date(y, m - 1, d, 0, 0, 0);
+            }
+            return null;
+        }
+
+        function isWorkingDay(date) {
+            const day = date.getDay();
+            if (day === 0 || day === 6) return false;
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            if (holidays.includes(`${y}-${m}-${d}`)) return false;
+            return true;
+        }
+
+        function ensureWorkingStart(date) {
+            let d = new Date(date);
+            d.setHours(0, 0, 0, 0);
+            while (!isWorkingDay(d)) d.setDate(d.getDate() + 1);
+            return d;
+        }
+
+        function getNextWorkingDay(date) {
+            let d = new Date(date);
+            if (d.getHours() !== 0 || d.getMinutes() !== 0) d.setDate(d.getDate() + 1);
+            d.setHours(0, 0, 0, 0);
+            while (!isWorkingDay(d)) d.setDate(d.getDate() + 1);
+            return d;
+        }
+
+        function calculateEndDateDetailed(startDate, hoursRequired, hoursPerDay) {
+            let remaining = hoursRequired;
+            let current = new Date(startDate);
+            current.setHours(0, 0, 0, 0);
+            while (!isWorkingDay(current)) current.setDate(current.getDate() + 1);
+
+            while (remaining > 0) {
+                if (!isWorkingDay(current)) {
+                    current.setDate(current.getDate() + 1);
+                    current.setHours(0, 0, 0, 0);
+                    continue;
+                }
+                if (remaining > hoursPerDay) {
+                    remaining -= hoursPerDay;
+                    current.setDate(current.getDate() + 1);
+                    current.setHours(0, 0, 0, 0);
+                } else {
+                    let ratio = remaining / hoursPerDay;
+                    let msToAdd = ratio * 24 * 60 * 60 * 1000;
+                    current.setTime(current.getTime() + msToAdd);
+                    remaining = 0;
+                }
+            }
+            return current;
+        }
+
+        function formatHumanDate(dateObj) {
+            let d = new Date(dateObj);
+            if (d.getHours() === 0 && d.getMinutes() === 0) {
+                d.setDate(d.getDate() - 1);
+                while (!isWorkingDay(d)) d.setDate(d.getDate() - 1);
+            }
+            return d.toLocaleDateString('pt-BR');
+        }
+
+        function addDays(date, days) {
+            let result = new Date(date);
+            result.setTime(result.getTime() + (days * 24 * 60 * 60 * 1000));
+            return result;
+        }
+
+        window.onload = () => {
+            // --- DEFINE DATA PADRÃO (Segunda-Feira Atual) ---
+            const monday = getCurrentMonday();
+            dom.start.value = monday.toISOString().split('T')[0];
+
+            dom.scrollBody.addEventListener('scroll', (e) => {
+                dom.list.scrollTop = dom.scrollBody.scrollTop;
+                dom.headerContent.style.left = `-${dom.scrollBody.scrollLeft}px`;
+            });
+            dom.start.addEventListener('change', calculateAndRender);
+            dom.sprintNum.addEventListener('change', calculateAndRender); // Listener Novo
+            dom.hours.addEventListener('change', calculateAndRender);
+            dom.capDev.addEventListener('change', calculateAndRender);
+            dom.capQa.addEventListener('change', calculateAndRender);
+            dom.capacityInput.value = "";
+        };
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => processCSVData(e.target.result);
+            reader.readAsText(file, "ISO-8859-1");
+            event.target.value = '';
+        }
+
+        function parseCSVLine(str, delimiter) {
+            const pattern = new RegExp("(\\" + delimiter + "|\\r?\\n|\\r|^)(?:\"([^\"]*(?:\"\"[^\"]*)*)\"|([^\"\\" + delimiter + "\\r\\n]*))", "gi");
+            let arr = [];
+            if (str.trim() === '') return [];
+            if (str.indexOf('"') === -1) return str.split(delimiter);
+            const regexSplit = new RegExp(`${delimiter}(?=(?:(?:[^"]*"){2})*[^"]*$)`);
+            return str.split(regexSplit).map(s => s.replace(/^"|"$/g, '').replace(/""/g, '"'));
+        }
+
+        function processCSVData(rawText) {
+            try {
+                manualDates = {};
+                capacityRules = []; // Reset Rules on Import
+                let cleanText = rawText.replace(/^\uFEFF/, '');
+                const lines = cleanText.trim().split('\n');
+                if (lines.length === 0) return;
+
+                const header = lines[0];
+                const separator = (header.match(/;/g) || []).length > (header.match(/,/g) || []).length ? ';' : ',';
+
+                const newTasks = [];
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    if (line.toLowerCase().startsWith('id')) continue;
+
+                    const row = parseCSVLine(line, separator);
+                    if (row.length < 5) continue;
+
+                    // 1. Definition (Moved Up)
+                    const idRaw = row[0].trim();
+
+                    // --- DETECT BASE CONFIG (Novo - v35.17) - MOVED UP PRIORITY ---
+                    if (idRaw === 'BASE-DEV') {
+                        const val = parseInt(row[4]);
+                        if (!isNaN(val)) { dom.capDev.value = val; }
+                        continue;
+                    }
+                    if (idRaw === 'BASE-QA') {
+                        const val = parseInt(row[4]);
+                        if (!isNaN(val)) { dom.capQa.value = val; }
+                        continue;
+                    }
+                    if (idRaw === 'BASE-HRS') {
+                        const val = parseInt(row[4]);
+                        if (!isNaN(val)) { dom.hours.value = val; }
+                        continue;
+                    }
+
+                    // --- DETECT CONFIG RULES ---
+                    const typeRaw = row[row.length - 2] ? row[row.length - 2].trim() : '';
+
+                    if (typeRaw === 'CONFIG') {
+                        // Importar Regra de Capacidade
+                        const role = row[3] ? row[3].trim() : '';
+                        const startRule = makeDate(row[2]);
+                        // Data fim foi salva na coluna Issue/Parent para caber no formato
+                        const endRuleRaw = row[row.length - 3] ? row[row.length - 3].trim() : '';
+                        const endRule = makeDate(endRuleRaw);
+                        const qty = parseInt(row[row.length - 1]) || 0;
+
+                        if (role && startRule && endRule) {
+                            capacityRules.push({ role: role, start: startRule, end: endRule, qty: qty });
+                        }
+                        continue; // Pula adição como tarefa
+                    }
+
+
+
+                    // --- PROCESSAR TAREFAS NORMAIS ---
+                    // idRaw defined above
+                    const dep = row[1] ? row[1].trim() : '';
+                    const startRaw = row[2] ? row[2].trim() : '';
+                    const hoursRaw = row[row.length - 1].trim();
+
+                    const parentRaw = row[row.length - 3] ? row[row.length - 3].trim() : '';
+
+                    let name = row.length > 6 ? row.slice(3, row.length - 3).join(separator).trim() : (row[3] ? row[3].trim() : 'Sem Nome');
+
+                    const hours = parseInt(hoursRaw) || 0;
+                    let role = 'DEFAULT';
+                    if (name.toUpperCase().includes('[DEV]')) role = 'DEV';
+                    if (name.toUpperCase().includes('[QA]')) role = 'QA';
+                    if (typeRaw.toUpperCase() === 'BLOCK') role = 'BLOCK';
+
+                    const importedDate = makeDate(startRaw);
+                    const parents = parentRaw.split(/[;]/).map(p => p.trim()).filter(p => p !== '');
+                    if (parents.length === 0) parents.push('');
+
+                    parents.forEach((singleParent, idx) => {
+                        let uniqueId = idRaw;
+                        if (parents.length > 1) uniqueId = idRaw + '_' + idx;
+
+                        if (importedDate) {
+                            const y = importedDate.getFullYear();
+                            const m = String(importedDate.getMonth() + 1).padStart(2, '0');
+                            const d = String(importedDate.getDate()).padStart(2, '0');
+                            manualDates[uniqueId] = `${y}-${m}-${d}`;
+                        }
+
+                        newTasks.push({
+                            id: uniqueId, dep: dep, name: name, parent: singleParent, type: typeRaw,
+                            hours: hours, originalHours: hours, role, csvStart: importedDate, start: null, end: null
+                        });
+                    });
+                }
+                tasks = newTasks;
+
+                // --- NOVO: SINCRONIZAR REGRAS IMPORTADAS COM O MODAL ---
+                const ruleStrings = capacityRules.map(r => {
+                    const s = r.start.toISOString().split('T')[0];
+                    const e = r.end.toISOString().split('T')[0];
+                    return `${r.role}, ${s}, ${e}, ${r.qty}`;
+                });
+                dom.capacityInput.value = ruleStrings.join('\n');
+                // -------------------------------------------------------
+
+                // Atualiza visual das regras importadas
+                renderCapacityBanner();
+
+                dom.emptyState.style.display = 'none';
+                calculateAndRender();
+            } catch (e) {
+                alert("Erro ao processar CSV.");
+                console.error(e);
+            }
+        }
+
+        function exportToCSV() {
+            if (tasks.length === 0) { alert("Sem dados."); return; }
+
+            // RESTORED DATE FORMAT: yyyymmdd-hhmm
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            const h = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            const fileName = `cronograma_atualizado - ${y}${m}${d}-${h}${min}.csv`;
+
+            let csvContent = "ID,Depende,Data Inicio,Tasks,Issue (Pai),Tipo,Horas Estimadas\n";
+
+            // 1. Exportar Tarefas
+            tasks.forEach(t => {
+                const startDateStr = t.start ? t.start.toLocaleDateString('pt-BR') : '';
+                const safeName = `"${t.name.replace(/"/g, '""').replace('⛔ ', '')}"`;
+                const row = [t.id, t.dep, startDateStr, safeName, t.parent, t.type, t.hours];
+                csvContent += row.join(",") + "\n";
+            });
+
+            // 2. Exportar Regras de Capacidade (Persistence)
+            capacityRules.forEach((r, i) => {
+                const startStr = r.start ? r.start.toLocaleDateString('pt-BR') : '';
+                const endStr = r.end ? r.end.toLocaleDateString('pt-BR') : '';
+                // Mapping: ID=RULE, Data=Start, Name=Role, Issue=End, Type=CONFIG, Hours=Qty
+                const row = [`RULE-${i}`, '', startStr, r.role, endStr, 'CONFIG', r.qty];
+                csvContent += row.join(",") + "\n";
+            });
+
+            // 3. Exportar Configuração Base (Novo - v35.17)
+            const nowStr = new Date().toLocaleDateString('pt-BR');
+            // BASE-DEV
+            csvContent += [`BASE-DEV`, '', nowStr, 'DEV', dom.capDev.value, 'CONFIG', 0].join(',') + "\n";
+            // BASE-QA
+            csvContent += [`BASE-QA`, '', nowStr, 'QA', dom.capQa.value, 'CONFIG', 0].join(',') + "\n";
+            // BASE-HRS
+            csvContent += [`BASE-HRS`, '', nowStr, 'HRS', dom.hours.value, 'CONFIG', 0].join(',') + "\n";
+
+            const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", fileName);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- NOVA FUNÇÃO: EXPORTAR TIMELINE VISUAL (UI APROVADA + FONTES GRANDES + TOOLTIP FINAL) ---
+        function exportJiraTimeline() {
+            if (tasks.length === 0) { alert("Sem dados."); return; }
+
+            // 1. Calcular Range de Datas (Corta no SÁBADO da última tarefa)
+            let minD = makeDate(dom.start.value);
+            let maxTaskEnd = new Date(minD);
+            tasks.forEach(t => {
+                if (t.start && t.start < minD) minD = new Date(t.start);
+                if (t.end && t.end > maxTaskEnd) maxTaskEnd = new Date(t.end);
+            });
+
+            let maxD = new Date(maxTaskEnd);
+            const day = maxD.getDay();
+            const daysToSaturday = 6 - day;
+            maxD.setDate(maxD.getDate() + daysToSaturday);
+
+            minD.setHours(0, 0, 0, 0); maxD.setHours(0, 0, 0, 0);
+
+            const totalDays = Math.ceil((maxD - minD) / (86400000)) + 1;
+            const pxDay = 24;
+            const totalWidth = totalDays * pxDay;
+
+            const groups = {};
+            const groupOrder = [];
+            tasks.forEach(t => { if (!groups[t.parent]) { groups[t.parent] = []; groupOrder.push(t.parent); } groups[t.parent].push(t); });
+
+            // --- GERADOR DE TEXTO DE CAPACIDADE (Cards) ---
+            const getCapTextParts = (role, fixed) => {
+                const rules = capacityRules.filter(r => r.role === role);
+                if (rules.length === 0) return { fixed: fixed, extra: "Sem apoio extra." };
+                const byQty = {};
+                rules.forEach(r => { if (!byQty[r.qty]) byQty[r.qty] = []; byQty[r.qty].push(r); });
+                let parts = [];
+                for (let q in byQty) {
+                    let ranges = byQty[q].map(r => {
+                        const s = r.start.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+                        const e = r.end.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+                        return s === e ? s : `${s} a ${e}`;
+                    }).join('; ');
+                    parts.push(`+${q} em: ${ranges}`);
+                }
+                return { fixed: fixed, extra: parts.join('<br>') };
+            };
+
+            const devCap = getCapTextParts('DEV', dom.capDev.value);
+            const qaCap = getCapTextParts('QA', dom.capQa.value);
+
+            // --- GERAÇÃO DE SPRINT HEADER ---
+            const projectStart = makeDate(dom.start.value);
+            let currentSprintDate = new Date(projectStart);
+            const startSprintNum = parseInt(dom.sprintNum.value) || 1;
+            let sprintHtml = '';
+
+            for (let i = 0; i < 6; i++) {
+                let sEnd = new Date(currentSprintDate);
+                sEnd.setDate(sEnd.getDate() + 11);
+                if (sEnd >= minD && currentSprintDate <= maxD) {
+                    let left = (currentSprintDate - minD) / 86400000 * pxDay;
+                    let width = 14 * pxDay;
+                    if (left < 0) { width += left; left = 0; }
+                    if (width > 0) {
+                        sprintHtml += `<div style="position:absolute; left:${left}px; width:${width}px; top:0; text-align:center; border-right:1px solid #ccc; font-weight:bold; font-size:11px; color:#555; background:${i % 2 === 0 ? '#f3f4f6' : '#e5e7eb'}; height:18px;">Sprint ${startSprintNum + i}</div>`;
+                    }
+                }
+                currentSprintDate = new Date(currentSprintDate);
+                currentSprintDate.setDate(currentSprintDate.getDate() + 14);
+            }
+
+            // Helper para formatar data curta
+            const fmtShort = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+
+            // HTML Header
+            let html = `
+<meta charset="UTF-8">
+<style>
+    ::-webkit-scrollbar { display: none; }
+    * { box-sizing: border-box; font-family: 'Roboto', Arial, sans-serif; font-size:13px; }
+    body { background-color: #f4f6f8; padding: 5px; scrollbar-width: none; -ms-overflow-style: none; }
+    .container { overflow-x: auto; background: white; padding: 15px; border-radius: 6px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); width: 100%; border-top: 4px solid #c8102e; }
+    
+    /* CAP CARDS */
+    .cap-grid { display:flex; gap:10px; margin-bottom:15px; }
+    .cap-card { flex:1; background:#f8f9fa; border-radius:4px; padding:10px; border-left-width:4px; border-left-style:solid; }
+    .cc-dev { border-left-color: #2b7ae6; }
+    .cc-qa { border-left-color: #00897b; }
+    .cap-title { font-weight:bold; font-size:13px; color:#555; text-transform:uppercase; margin-bottom:2px; }
+    .cap-big { font-size:22px; font-weight:bold; color:#333; }
+    .cap-detail { font-size:13px; font-weight:bold; color:#444; margin-top:4px; line-height:1.4; }
+
+    /* LEGEND */
+    .legend-box { display:flex; gap:15px; margin-bottom:10px; font-size:12px; color:#555; justify-content: flex-start; border-top:1px solid #eee; padding-top:5px; }
+    .l-item { display:flex; align-items:center; gap:4px; font-weight:bold; }
+    .sq { width:10px; height:10px; border-radius:2px; }
+
+    /* TIMELINE */
+    .g-row { display: flex; align-items: center; border-bottom: 1px solid #eee; height: 34px; position: relative; }
+    .zebra-odd { background-color: #ffffff; }
+    .zebra-even { background-color: #fdfdfd; } 
+    
+    .g-left { width: 300px; min-width: 300px; border-right: 2px solid #ddd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 5px; font-weight:bold; color: #444; z-index: 2; background: inherit; position: sticky; left: 0; }
+    .g-right { position: relative; flex: 1; height: 100%; min-width: ${totalWidth}px; }
+    
+    .g-header { height: 55px; background: #fff; border-bottom: 2px solid #ccc; align-items:flex-end; }
+    .day-cell { position: absolute; top: 18px; height: 37px; width: ${pxDay}px; border-right: 1px solid #f0f0f0; text-align: center; color: #888; font-size: 11px; line-height: 18px; padding-top:2px; }
+    .wk { background: repeating-linear-gradient(45deg, #fcfcfc, #fcfcfc 2px, #f0f0f0 2px, #f0f0f0 4px); border-right: 1px solid #e0e0e0; }
+    
+    .bar { position: absolute; height: 20px; top: 7px; border-radius: 3px; color: white; font-size: 11px; font-weight:bold; display: flex; align-items: center; padding-left: 4px; overflow: hidden; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.2); cursor: help; }
+    .b-dev { background: #2b7ae6; }
+    .b-qa { background: #00897b; }
+    .b-blk { background: #d32f2f; }
+    .b-sty { background: #f39c12; opacity: 0.9; height: 14px; top: 10px; color: #000; justify-content: center; font-weight:bold; text-shadow: none; font-size:11px; }
+</style>
+<div class="container">
+    <div style="margin-bottom:15px; border-bottom:1px solid #eee; padding-bottom:5px;">
+        <h2 style="margin:0; color:#c8102e; font-size:24px;">Visão de Capacity <span style="font-size:14px; color:#999; font-weight:normal; margin-left:10px;">Atualizado em ${new Date().toLocaleDateString('pt-BR')}</span></h2>
+    </div>
+    
+    <div class="cap-grid">
+        <div class="cap-card cc-dev">
+            <div class="cap-title">Equipe DEV</div>
+            <div class="cap-big">${devCap.fixed} Fixos</div>
+            <div class="cap-detail">${devCap.extra}</div>
+        </div>
+        <div class="cap-card cc-qa">
+            <div class="cap-title">Equipe QA</div>
+            <div class="cap-big">${qaCap.fixed} Fixos</div>
+            <div class="cap-detail">${qaCap.extra}</div>
+        </div>
+    </div>
+
+    <div class="legend-box">
+        <div class="l-item"><div class="sq" style="background:#f39c12;"></div>História</div>
+        <div class="l-item"><div class="sq" style="background:#00897b;"></div>QA</div>
+        <div class="l-item"><div class="sq" style="background:#2b7ae6;"></div>DEV</div>
+    </div>
+    
+    <div class="g-row g-header">
+        <div class="g-left" style="height:55px; line-height:55px;">Tarefa / História</div>
+        <div class="g-right">
+            ${sprintHtml}
+            `;
+
+            // Render Header Columns
+            for (let i = 0; i < totalDays; i++) {
+                const d = addDays(minD, i);
+                const isWk = !isWorkingDay(d);
+                html += `<div class="day-cell ${isWk ? 'wk' : ''}" style="left:${i * pxDay}px;">${d.getDate()}/${d.getMonth() + 1}</div>`;
+            }
+            html += `</div></div>`;
+
+            // Render Rows
+            let rowCounter = 0;
+            groupOrder.forEach(parent => {
+                const grpTasks = groups[parent];
+
+                // Calc Story Bar
+                let sStart = 9999, sEnd = -9999;
+                grpTasks.forEach(t => {
+                    if (t.start && t.end) {
+                        const diffS = Math.floor((t.start - minD) / 86400000);
+                        let endC = new Date(t.end);
+                        if (t.role !== 'BLOCK' && endC.getHours() === 0) endC.setDate(endC.getDate() - 1);
+                        const diffE = Math.floor((endC - minD) / 86400000);
+                        if (diffS < sStart) sStart = diffS;
+                        if (diffE > sEnd) sEnd = diffE;
+                    }
+                });
+
+                // Story Row
+                html += `
+            <div class="g-row" style="background:#fff8f0; border-top:1px solid #ffe0b2;">
+                <div class="g-left" style="color:#d35400;" title="${parent}">📂 ${parent}</div>
+                <div class="g-right">`;
+
+                // Grid Background for Story
+                for (let i = 0; i < totalDays; i++) {
+                    const d = addDays(minD, i);
+                    const isWk = !isWorkingDay(d);
+                    html += `<div style="position:absolute; top:0; height:100%; width:${pxDay}px; left:${i * pxDay}px; border-right:1px solid #f0f0f0; ${isWk ? 'background:repeating-linear-gradient(45deg, #f9f9f9, #f9f9f9 2px, #eee 2px, #eee 4px); border-right:1px solid #e0e0e0;' : ''}"></div>`;
+                }
+
+                if (sEnd >= sStart) {
+                    const w = (sEnd - sStart + 1) * pxDay;
+                    const dStart = addDays(minD, sStart);
+                    const dEnd = addDays(minD, sEnd + 1);
+                    const daysCount = Math.ceil(Math.abs(dEnd - dStart) / (1000 * 60 * 60 * 24));
+                    const toolTipStory = `${daysCount} dias corridos - Início: ${fmtShort(dStart)} - Fim: ${fmtShort(addDays(dEnd, -1))}`;
+
+                    html += `<div class="bar b-sty" style="left:${sStart * pxDay}px; width:${w - 2}px;" title="${toolTipStory}">${daysCount} dias corridos</div>`;
+                }
+                html += `</div></div>`;
+
+                // Tasks Rows
+                grpTasks.sort((a, b) => (a.role === 'BLOCK' ? -1 : 1));
+                grpTasks.forEach(t => {
+                    if (!t.start || !t.end) return;
+                    rowCounter++;
+                    const isEven = rowCounter % 2 === 0;
+
+                    const diffS = Math.floor((t.start - minD) / 86400000);
+                    let endC = new Date(t.end);
+                    if (t.role !== 'BLOCK' && endC.getHours() === 0) endC.setDate(endC.getDate() - 1);
+                    const diffE = Math.floor((endC - minD) / 86400000);
+                    const w = (diffE - diffS + 1) * pxDay;
+
+                    let bClass = 'b-dev';
+                    if (t.role === 'QA') bClass = 'b-qa';
+                    if (t.role === 'BLOCK') bClass = 'b-blk';
+
+                    const safeName = t.name.replace(/"/g, '&quot;');
+                    const toolTipTask = `${t.hours}h - Início: ${fmtShort(t.start)} - Fim: ${fmtShort(endC)}`;
+
+                    html += `
+                <div class="g-row ${isEven ? 'zebra-even' : 'zebra-odd'}">
+                    <div class="g-left" title="${safeName}">${safeName}</div>
+                    <div class="g-right">`;
+
+                    // Grid Background
+                    for (let i = 0; i < totalDays; i++) {
+                        const d = addDays(minD, i);
+                        const isWk = !isWorkingDay(d);
+                        html += `<div style="position:absolute; top:0; height:100%; width:${pxDay}px; left:${i * pxDay}px; border-right:1px solid #f0f0f0; ${isWk ? 'background:repeating-linear-gradient(45deg, #fcfcfc, #fcfcfc 2px, #f0f0f0 2px, #f0f0f0 4px); border-right:1px solid #e0e0e0;' : ''}"></div>`;
+                    }
+
+                    html += `<div class="bar ${bClass}" style="left:${diffS * pxDay}px; width:${w - 2}px;" title="${toolTipTask}">${t.hours}h</div>`;
+                    html += `</div></div>`;
+                });
+            });
+
+            html += `</div>`;
+
+            document.getElementById('jiraCodeOutput').value = html;
+            document.getElementById('jiraExportModal').style.display = 'flex';
+        }
+
+        function copyJiraCode() {
+            const copyText = document.getElementById("jiraCodeOutput");
+            copyText.select();
+            copyText.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(copyText.value).then(() => {
+                alert("Código copiado! Cole no gadget 'Texto' ou 'HTML' do Jira.");
+            });
+        }
+
+        // --- BLOCK FUNCTIONS ---
+        function openBlockModal(parentId, existingBlockId = null) {
+            document.getElementById('blockParentId').value = parentId;
+
+            if (existingBlockId) {
+                const task = tasks.find(t => t.id === existingBlockId);
+                if (task) {
+                    document.getElementById('blockEditingId').value = task.id;
+                    document.getElementById('blockCustomId').value = task.id;
+                    document.getElementById('blockCustomId').readOnly = true;
+                    document.getElementById('blockName').value = task.name.replace('⛔ ', '');
+
+                    if (manualDates[task.id]) {
+                        document.getElementById('blockStart').value = manualDates[task.id];
+                    } else if (task.start) {
+                        document.getElementById('blockStart').value = task.start.toISOString().split('T')[0];
+                    }
+
+                    if (task.hours > 0) {
+                        const hrsPerDay = parseInt(dom.hours.value) || 8;
+                        const days = Math.ceil(task.hours / hrsPerDay);
+                        const realEnd = new Date(task.start);
+                        realEnd.setDate(realEnd.getDate() + days);
+                        document.getElementById('blockEnd').value = realEnd.toISOString().split('T')[0];
+                    } else {
+                        document.getElementById('blockEnd').value = '';
+                    }
+                    document.getElementById('btnDeleteBlock').style.display = 'block';
+                }
+            } else {
+                document.getElementById('blockEditingId').value = '';
+                document.getElementById('blockCustomId').value = 'B-' + Math.floor(Math.random() * 1000);
+                document.getElementById('blockCustomId').readOnly = false;
+                document.getElementById('blockName').value = '';
+                document.getElementById('blockStart').value = new Date().toISOString().split('T')[0];
+                document.getElementById('blockEnd').value = '';
+                document.getElementById('btnDeleteBlock').style.display = 'none';
+            }
+            document.getElementById('blockModal').style.display = 'flex';
+        }
+
+        function saveBlock() {
+            const editingId = document.getElementById('blockEditingId').value;
+            const parentId = document.getElementById('blockParentId').value;
+            const customId = document.getElementById('blockCustomId').value;
+            const name = document.getElementById('blockName').value || 'Bloqueio';
+            const startVal = document.getElementById('blockStart').value;
+            const endVal = document.getElementById('blockEnd').value;
+            const hrsPerDay = parseInt(dom.hours.value) || 8;
+
+            if (!startVal) { alert("Início obrigatório"); return; }
+
+            let totalHours = 0;
+            if (endVal) {
+                const d1 = makeDate(startVal);
+                const d2 = makeDate(endVal);
+                const diffTime = Math.abs(d2 - d1);
+                const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                totalHours = (days === 0 ? 1 : days) * hrsPerDay;
+            }
+
+            if (editingId) {
+                const task = tasks.find(t => t.id === editingId);
+                if (task) {
+                    task.name = '⛔ ' + name;
+                    task.hours = totalHours;
+                    task.originalHours = totalHours;
+                    manualDates[task.id] = startVal;
+                    task.csvStart = makeDate(startVal);
+                }
+            } else {
+                const newBlock = {
+                    id: customId, dep: '', name: '⛔ ' + name, parent: parentId, type: 'BLOCK',
+                    hours: totalHours, originalHours: totalHours, role: 'BLOCK',
+                    csvStart: null, start: null, end: null
+                };
+                manualDates[customId] = startVal;
+                blockOrigins[customId] = startVal;
+                tasks.push(newBlock);
+            }
+            document.getElementById('blockModal').style.display = 'none';
+            calculateAndRender();
+        }
+
+        function deleteBlock() {
+            const id = document.getElementById('blockEditingId').value;
+            if (id && confirm("Remover este bloqueio?")) {
+                const idx = tasks.findIndex(t => t.id === id);
+                if (idx > -1) tasks.splice(idx, 1);
+                delete manualDates[id];
+                delete blockOrigins[id];
+                document.getElementById('blockModal').style.display = 'none';
+                calculateAndRender();
+            }
+        }
+
+        function applyConfig() {
+            const rulesRaw = dom.capacityInput.value.trim().split('\n');
+            // Não reseta mais aqui, apenas adiciona ou substitui. 
+            // Mas para simplificar, vamos reconstruir a lista baseada no input
+            capacityRules = [];
+            rulesRaw.forEach(line => {
+                if (!line.trim()) return;
+                const cols = line.split(/[;,]/);
+                if (cols.length >= 4) {
+                    capacityRules.push({
+                        role: cols[0].trim().toUpperCase(),
+                        start: makeDate(cols[1].trim()),
+                        end: makeDate(cols[2].trim()),
+                        qty: parseInt(cols[3].trim())
+                    });
+                }
+            });
+            document.getElementById('configModal').style.display = 'none';
+            renderCapacityBanner();
+            if (tasks.length > 0) calculateAndRender();
+        }
+
+        function renderCapacityBanner() {
+            if (capacityRules.length === 0) { dom.capBanner.style.display = 'none'; return; }
+            dom.capBanner.style.display = 'flex';
+            let html = '<span style="font-weight:bold; margin-right:5px;">ℹ️ Regras Ativas:</span> ';
+            capacityRules.forEach(r => {
+                html += `<div style="background:white; border:1px solid #aaa; color:#333; padding:2px 10px; border-radius:12px; font-weight:600; font-size:12px;">${r.role}: +${r.qty}</div>`;
+            });
+            dom.capBanner.innerHTML = html;
+        }
+
+        let dailyCapacityLoad = {};
+        function getCapacityForDate(role, date) {
+            // --- LÓGICA DE CAPACIDADE ADITIVA (Base + Extra) ---
+            let base = 0;
+            if (role === 'DEV') base = parseInt(dom.capDev.value) || 0;
+            else if (role === 'QA') base = parseInt(dom.capQa.value) || 0;
+            else return 999;
+
+            // Soma regras que batem com a data
+            for (let r of capacityRules) {
+                let ruleEnd = new Date(r.end); ruleEnd.setHours(23, 59, 59);
+                if (r.role === role && date >= r.start && date <= ruleEnd) {
+                    base += r.qty; // ADICIONA em vez de substituir
+                }
+            }
+            return base;
+        }
+
+        function calculateCapacityMap() {
+            dailyCapacityLoad = {};
+            tasks.forEach(t => {
+                if (!t.start || !t.end) return;
+                if (t.role !== 'DEV' && t.role !== 'QA') return;
+                let current = new Date(t.start); current.setHours(0, 0, 0, 0);
+                let endLimit = new Date(t.end);
+                if (endLimit.getHours() === 0) endLimit.setDate(endLimit.getDate() - 1);
+                endLimit.setHours(0, 0, 0, 0);
+                while (current <= endLimit) {
+                    if (isWorkingDay(current)) {
+                        const key = current.toISOString().split('T')[0];
+                        if (!dailyCapacityLoad[key]) dailyCapacityLoad[key] = { DEV: 0, QA: 0 };
+                        if (t.role === 'DEV') dailyCapacityLoad[key].DEV++;
+                        if (t.role === 'QA') dailyCapacityLoad[key].QA++;
+                    }
+                    current.setDate(current.getDate() + 1);
+                }
+            });
+        }
+
+        function calculateAndRender() {
+            const pStart = makeDate(dom.start.value);
+            const hrsDay = parseInt(dom.hours.value) || 8;
+
+            // 1. Reset all non-manual dates
+            tasks.forEach(t => {
+                t.start = null;
+                t.end = null;
+            });
+
+            // 2. Clear Daily Usage Map
+            dailyCapacityLoad = {};
+
+            // Helper to book capacity
+            const bookCapacity = (role, start, end, hours) => {
+                if (role !== 'DEV' && role !== 'QA') return;
+                let curr = new Date(start); curr.setHours(0, 0, 0, 0);
+                let limit = new Date(end);
+                if (limit.getHours() === 0) limit.setDate(limit.getDate() - 1);
+                limit.setHours(0, 0, 0, 0);
+
+                while (curr <= limit) {
+                    if (isWorkingDay(curr)) {
+                        const key = curr.toISOString().split('T')[0];
+                        if (!dailyCapacityLoad[key]) dailyCapacityLoad[key] = { DEV: 0, QA: 0 };
+                        dailyCapacityLoad[key][role]++;
+                    }
+                    curr.setDate(curr.getDate() + 1);
+                }
+            };
+
+            // 3. Schedule Manual/Fixed Tasks FIRST (Hard Constraint)
+            tasks.forEach(t => {
+                let fixedDate = null;
+                if (manualDates[t.id]) fixedDate = makeDate(manualDates[t.id]);
+
+                if (fixedDate) {
+                    t.start = ensureWorkingStart(fixedDate);
+                    if (t.role === 'BLOCK') {
+                        if (t.hours > 0) {
+                            const days = Math.ceil(t.hours / hrsDay);
+                            t.end = addDays(t.start, days);
+                        } else {
+                            t.end = new Date(); if (t.end < t.start) t.end = t.start;
+                        }
+                    } else {
+                        t.end = calculateEndDateDetailed(t.start, t.hours, hrsDay);
+                    }
+                    bookCapacity(t.role, t.start, t.end, t.hours);
+                }
+            });
+
+            // 4. Schedule Remaining Tasks (Priority by CSV Order)
+            // Store original index to ensure stability if needed, but array order is enough
+            let unscheduled = tasks.filter(t => !t.start);
+
+            // Safety loop to prevent infinite loops in case of circular dependency bugs
+            let iterations = 0;
+            const maxIterations = tasks.length * 30;
+
+            while (unscheduled.length > 0 && iterations < maxIterations) {
+                // Find "Ready" tasks (all dependencies met)
+                const readyTasks = unscheduled.filter(t => {
+                    // Dependency check
+                    if (t.dep) {
+                        const father = tasks.find(x => x.id === t.dep);
+                        if (!father || !father.end) return false; // Dependency not ready
+                    }
+                    return true;
+                });
+
+                if (readyTasks.length === 0) {
+                    // Circular dependency or deadlock. Fallback: break loop
+                    console.warn("Circular dependency detected or no ready tasks.");
+                    break;
+                }
+
+                // Priority: First in CSV (lower index in original array)
+                // readyTasks is already subset of 'tasks', so first found is highest priority
+                const candidate = readyTasks[0];
+
+                // Determine Earliest Feasible Start (Constraints)
+                let minStart = pStart.getTime();
+
+                // Constraint 1: Dependency
+                if (candidate.dep) {
+                    const father = tasks.find(x => x.id === candidate.dep);
+                    const nextDay = getNextWorkingDay(father.end);
+                    if (nextDay.getTime() > minStart) minStart = nextDay.getTime();
+                }
+
+                // Constraint 2: Story Date (Parent)
+                if (storyDates[candidate.parent]) {
+                    const sDate = makeDate(storyDates[candidate.parent]);
+                    if (sDate.getTime() > minStart) minStart = sDate.getTime();
+                }
+
+                let tentativeStart = new Date(minStart);
+                tentativeStart = ensureWorkingStart(tentativeStart);
+
+                // Resource Leveling Search (Find first available slot)
+                let scheduled = false;
+                let searchLimit = 365; // Look ahead 1 year max
+
+                while (!scheduled && searchLimit > 0) {
+                    // Calculate tentative End based on Duration
+                    let tentativeEnd;
+                    if (candidate.role === 'BLOCK') {
+                        if (candidate.hours > 0) {
+                            const days = Math.ceil(candidate.hours / hrsDay);
+                            tentativeEnd = addDays(tentativeStart, days);
+                        } else {
+                            tentativeEnd = new Date(); // Instant
+                        }
+                    } else {
+                        tentativeEnd = calculateEndDateDetailed(tentativeStart, candidate.hours, hrsDay);
+                    }
+
+                    // Check Capacity for this slot
+                    let fits = true;
+                    if (candidate.role === 'DEV' || candidate.role === 'QA') {
+                        let checkDate = new Date(tentativeStart); checkDate.setHours(0, 0, 0, 0);
+                        let checkEnd = new Date(tentativeEnd);
+                        if (checkEnd.getHours() === 0) checkEnd.setDate(checkEnd.getDate() - 1);
+                        checkEnd.setHours(0, 0, 0, 0);
+
+                        while (checkDate <= checkEnd) {
+                            if (isWorkingDay(checkDate)) {
+                                const key = checkDate.toISOString().split('T')[0];
+                                const currentLoad = (dailyCapacityLoad[key] && dailyCapacityLoad[key][candidate.role]) || 0;
+                                const limit = getCapacityForDate(candidate.role, checkDate);
+
+                                if (currentLoad >= limit) {
+                                    fits = false;
+                                    break;
+                                }
+                            }
+                            checkDate.setDate(checkDate.getDate() + 1);
+                        }
+                    }
+
+                    if (fits) {
+                        // BOOK IT
+                        candidate.start = tentativeStart;
+                        candidate.end = tentativeEnd;
+                        bookCapacity(candidate.role, candidate.start, candidate.end, candidate.hours);
+                        scheduled = true;
+                    } else {
+                        // Try next working day
+                        tentativeStart.setDate(tentativeStart.getDate() + 1);
+                        tentativeStart = ensureWorkingStart(tentativeStart);
+                        searchLimit--;
+                    }
+                }
+
+                if (!scheduled) {
+                    // Should not happen unless > 1 year delay
+                    console.error("Could not schedule task within 1 year:", candidate);
+                    // Force schedule ASAP to avoid infinite loop
+                    candidate.start = new Date(minStart);
+                    candidate.end = calculateEndDateDetailed(candidate.start, candidate.hours, hrsDay);
+                }
+
+                unscheduled = unscheduled.filter(t => t !== candidate);
+                iterations++;
+            }
+
+            // Just to be safe: calculate capacity map one last time for rendering (though we updated it incrementally)
+            // calculateCapacityMap(); // Not needed if bookCapacity is correct, but let's keep consistency
+            // Actually, render() uses dailyCapacityLoad, which we built.
+            render();
+        }
+
+        function updateManualDate(id, val) { if (val) manualDates[id] = val; calculateAndRender(); }
+
+        function resetDate(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task && task.role === 'BLOCK' && !task.csvStart) {
+                if (blockOrigins[id]) manualDates[id] = blockOrigins[id];
+            } else {
+                delete manualDates[id];
+            }
+            const input = document.getElementById('input-' + id);
+            if (input) {
+                if (manualDates[id]) input.value = manualDates[id];
+                else input.value = '';
+            }
+            calculateAndRender();
+        }
+
+        function updateTaskHours(id, val) {
+            const task = tasks.find(t => t.id === id);
+            if (task) { const h = parseInt(val); if (!isNaN(h) && h >= 0) { task.hours = h; calculateAndRender(); } }
+        }
+
+        function updateBlockHours(id, val) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                const h = parseInt(val);
+                if (!isNaN(h) && h > 0) {
+                    task.hours = h;
+                    calculateAndRender();
+                }
+            }
+        }
+
+        function resetTaskHours(id) {
+            const task = tasks.find(t => t.id === id); if (task) { task.hours = task.originalHours; calculateAndRender(); }
+        }
+        function updateStoryDate(p, v) { if (v) storyDates[p] = v; calculateAndRender(); }
+        function resetStoryDate(p) { delete storyDates[p]; calculateAndRender(); }
+
+        function render() {
+            dom.list.innerHTML = '';
+            dom.ganttBgGrid.innerHTML = '';
+            dom.ganttBarsLayer.innerHTML = '';
+            dom.sprintH.innerHTML = '';
+
+            const oldDays = dom.headerContent.querySelectorAll('.day-block');
+            oldDays.forEach(d => d.remove());
+
+            if (tasks.length === 0) return;
+
+            let minD = makeDate(dom.start.value);
+            let maxD = addDays(minD, 30);
+            tasks.forEach(t => {
+                if (t.start && t.start < minD) minD = new Date(t.start);
+                if (t.end && t.end > maxD) maxD = new Date(t.end);
+            });
+            maxD = addDays(maxD, 10);
+            minD.setHours(0, 0, 0, 0);
+
+            const totalDays = Math.ceil((maxD - minD) / (86400000));
+            const gridWidth = totalDays * pxPerDay;
+
+            dom.ganttBgGrid.style.width = gridWidth + 'px';
+            dom.ganttBarsLayer.style.width = gridWidth + 'px';
+            dom.headerContent.style.width = gridWidth + 'px';
+
+            for (let i = 0; i < totalDays; i++) {
+                const d = addDays(minD, i);
+                const isWk = !isWorkingDay(d);
+                const dateKey = d.toISOString().split('T')[0];
+                let statusClass = ''; let headerClass = '';
+                let statusMsg = '';
+
+                if (!isWk) {
+                    const loadDev = dailyCapacityLoad[dateKey]?.DEV || 0;
+                    const loadQa = dailyCapacityLoad[dateKey]?.QA || 0;
+                    const capDev = getCapacityForDate('DEV', d);
+                    const capQa = getCapacityForDate('QA', d);
+
+                    if (loadDev > capDev || loadQa > capQa) {
+                        statusClass = 'grid-overload'; headerClass = 'overload-header';
+                        const missingDev = Math.max(0, loadDev - capDev);
+                        const missingQa = Math.max(0, loadQa - capQa);
+                        statusMsg = `Sobrecarga: falta ${missingDev} Dev, ${missingQa} QA`;
+                    }
+                    else if (loadDev < capDev || loadQa < capQa) {
+                        statusClass = 'grid-idle'; headerClass = 'idle-header';
+                        const idleDev = Math.max(0, capDev - loadDev);
+                        const idleQa = Math.max(0, capQa - loadQa);
+                        statusMsg = `Ociosidade: Disp. ${idleDev} Dev, ${idleQa} QA`;
+                    }
+                }
+                const divH = document.createElement('div'); divH.className = 'day-block ' + headerClass; divH.style.left = (i * pxPerDay) + 'px'; divH.style.position = 'absolute';
+                if (isWk) divH.classList.add('weekend-header');
+                divH.innerText = d.getDate(); dom.headerContent.appendChild(divH);
+
+                const col = document.createElement('div'); col.className = 'grid-column ' + statusClass; col.style.left = (i * pxPerDay) + 'px';
+                if (isWk) col.classList.add('grid-weekend');
+
+                if (statusMsg) {
+                    col.onmousemove = (e) => {
+                        dom.tooltip.style.display = 'block';
+                        dom.tooltip.style.left = (e.pageX + 15) + 'px';
+                        dom.tooltip.style.top = (e.pageY + 15) + 'px';
+                        dom.tooltip.innerHTML = `<strong>${d.getDate()}/${d.getMonth() + 1}</strong><br>${statusMsg}`;
+                    };
+                    col.onmouseout = () => dom.tooltip.style.display = 'none';
+                }
+
+                dom.ganttBgGrid.appendChild(col);
+            }
+
+            // --- GERAÇÃO DINÂMICA DE SPRINTS ---
+            const startSprintNum = parseInt(dom.sprintNum.value) || 1;
+            const projectStart = makeDate(dom.start.value);
+            let currentSprintDate = new Date(projectStart);
+
+            for (let i = 0; i < 4; i++) {
+                let sEnd = new Date(currentSprintDate);
+                sEnd.setDate(sEnd.getDate() + 11); // 2 semanas úteis
+
+                const sName = `Sprint ${startSprintNum + i}`;
+
+                const start = currentSprintDate;
+                const end = sEnd;
+                let left = (start - minD) / 86400000 * pxPerDay;
+                let width = ((end - start) / 86400000 + 1) * pxPerDay;
+
+                if (left < 0) { width += left; left = 0; }
+                if (width > 0) {
+                    const sDiv = document.createElement('div');
+                    sDiv.className = `sprint-block ${i % 2 === 0 ? 'sprint-odd' : 'sprint-even'}`;
+                    sDiv.style.left = left + 'px';
+                    sDiv.style.width = width + 'px';
+
+                    const fmt = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+                    sDiv.innerHTML = `<span>${sName}</span><br><span style="font-size:9px">${fmt(start)} - ${fmt(end)}</span>`;
+                    dom.sprintH.appendChild(sDiv);
+                }
+
+                // Avança para próxima sprint (14 dias corridos)
+                currentSprintDate = new Date(currentSprintDate);
+                currentSprintDate.setDate(currentSprintDate.getDate() + 14);
+            }
+
+            const groups = {}; const groupOrder = [];
+            tasks.forEach(t => { if (!groups[t.parent]) { groups[t.parent] = []; groupOrder.push(t.parent); } groups[t.parent].push(t); });
+
+            let currentRowY = 0;
+            groupOrder.forEach(parent => {
+                const grpTasks = groups[parent];
+                grpTasks.sort((a, b) => {
+                    if (a.role === 'BLOCK' && b.role !== 'BLOCK') return -1;
+                    if (a.role !== 'BLOCK' && b.role === 'BLOCK') return 1;
+                    return 0;
+                });
+
+                // Dados História (VISUAL ALIGNMENT)
+                let gPixelStart = 9999999;
+                let gPixelEnd = -9999999;
+
+                grpTasks.forEach(t => {
+                    if (t.start && t.end) {
+                        const startDiff = Math.floor((t.start - minD) / (1000 * 60 * 60 * 24));
+                        let endC = new Date(t.end);
+                        if (t.role !== 'BLOCK' && endC.getHours() === 0) endC.setDate(endC.getDate() - 1);
+                        const endDiff = Math.floor((endC - minD) / (1000 * 60 * 60 * 24));
+
+                        if (startDiff < gPixelStart) gPixelStart = startDiff;
+                        if (endDiff > gPixelEnd) gPixelEnd = endDiff;
+                    }
+                });
+
+                if (gPixelStart > gPixelEnd) { gPixelStart = 0; gPixelEnd = 0; }
+
+                const sDateVal = storyDates[parent] || '';
+                const showStoryReset = storyDates[parent] !== undefined;
+                const rowPai = document.createElement('div');
+                rowPai.className = 'row group-row';
+                rowPai.innerHTML = `
+                <div class="c-id"></div><div class="c-task" title="${parent}">📂 ${parent}</div>
+                <div class="c-date">
+                    <input type="date" value="${sDateVal}" onchange="updateStoryDate('${parent}', this.value)">
+                    <button class="btn-add-block" title="Block" onclick="openBlockModal('${parent}')">⚠️</button>
+                    <button class="btn-reset" style="visibility: ${showStoryReset ? 'visible' : 'hidden'}" onclick="resetStoryDate('${parent}')">↺</button>
+                </div>
+                <div class="c-hrs"></div>
+            `;
+                dom.list.appendChild(rowPai);
+
+                if (gPixelEnd >= gPixelStart) {
+                    const bar = document.createElement('div'); bar.className = 'bar bar-story';
+
+                    bar.style.left = (gPixelStart * pxPerDay + 2) + 'px';
+                    bar.style.width = ((gPixelEnd - gPixelStart + 1) * pxPerDay - 4) + 'px';
+                    if (bar.style.width < '0px') bar.style.width = '20px';
+                    bar.style.top = (currentRowY * 40 + 7) + 'px';
+
+                    const dStart = addDays(minD, gPixelStart);
+                    const dEnd = addDays(minD, gPixelEnd + 1);
+                    const diffTime = Math.abs(dEnd - dStart);
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    bar.innerText = diffDays + (diffDays === 1 ? ' dia corrido' : ' dias corridos');
+
+                    bar.onmousemove = (e) => {
+                        dom.tooltip.style.display = 'block'; dom.tooltip.style.left = (e.pageX + 10) + 'px'; dom.tooltip.style.top = (e.pageY + 10) + 'px';
+                        const startStr = dStart.toLocaleDateString('pt-BR');
+                        const displayEnd = new Date(dEnd); displayEnd.setDate(displayEnd.getDate() - 1);
+                        const endStr = displayEnd.toLocaleDateString('pt-BR');
+
+                        dom.tooltip.innerHTML = `
+                        <strong>${parent}</strong><br>
+                        Início: ${startStr}<br>
+                        Fim: ${endStr}<br>
+                        Duração: ${diffDays} dias
+                    `;
+                    };
+                    bar.onmouseout = () => dom.tooltip.style.display = 'none';
+                    dom.ganttBarsLayer.appendChild(bar);
+                }
+                currentRowY++;
+
+                grpTasks.forEach(t => {
+                    const r = document.createElement('div'); r.className = 'row';
+                    if (t.role === 'BLOCK') { r.classList.add('block-row'); }
+                    const dateVal = manualDates[t.id] || '';
+                    const showReset = manualDates[t.id] !== undefined;
+                    const isModified = t.hours !== t.originalHours;
+
+                    const changeFn = t.role === 'BLOCK' ? `updateBlockHours('${t.id}', this.value)` : `updateTaskHours('${t.id}', this.value)`;
+
+                    r.innerHTML = `
+                    <div class="c-id">${t.id}</div>
+                    <div class="c-task" title="${t.name}" ${t.role === 'BLOCK' ? `onclick="openBlockModal('${parent}','${t.id}')"` : ''}>${t.name}</div>
+                    <div class="c-date">
+                        <input type="date" id="input-${t.id}" value="${dateVal}" onclick="event.stopPropagation()" onchange="updateManualDate('${t.id}', this.value)">
+                        <button class="btn-reset" style="visibility: ${showReset ? 'visible' : 'hidden'}" onclick="event.stopPropagation(); resetDate('${t.id}')">↺</button>
+                    </div>
+                    <div class="c-hrs">
+                        <input type="number" value="${t.hours}" min="1" onchange="${changeFn}">
+                        <button class="btn-reset" style="visibility: ${isModified ? 'visible' : 'hidden'}" onclick="resetTaskHours('${t.id}')">↺</button>
+                    </div>
+                `;
+                    dom.list.appendChild(r);
+
+                    if (t.start && t.end) {
+                        const bar = document.createElement('div'); bar.className = 'bar';
+                        if (t.role === 'DEV') bar.classList.add('bar-dev');
+                        else if (t.role === 'QA') bar.classList.add('bar-qa');
+                        else if (t.role === 'BLOCK') { bar.classList.add('bar-block'); bar.onclick = () => openBlockModal(parent, t.id); }
+                        else bar.classList.add('bar-default');
+
+                        const startDiff = Math.floor((t.start - minD) / (1000 * 60 * 60 * 24));
+                        let endC = new Date(t.end);
+                        if (t.role !== 'BLOCK' && endC.getHours() === 0) endC.setDate(endC.getDate() - 1);
+                        const endDiff = Math.floor((endC - minD) / (1000 * 60 * 60 * 24));
+
+                        bar.style.left = (startDiff * pxPerDay + 2) + 'px';
+                        bar.style.width = ((endDiff - startDiff + 1) * pxPerDay - 4) + 'px';
+                        bar.style.top = (currentRowY * 40 + 7) + 'px';
+                        bar.innerText = t.role === 'BLOCK' ? `⚠️ ${t.hours}h` : t.hours + 'h';
+
+                        bar.onmousemove = (e) => {
+                            dom.tooltip.style.display = 'block'; dom.tooltip.style.left = (e.pageX + 10) + 'px'; dom.tooltip.style.top = (e.pageY + 10) + 'px';
+                            dom.tooltip.innerHTML = `<strong>${t.name}</strong><br>Início: ${t.start.toLocaleDateString()}<br>Fim: ${formatHumanDate(t.end)}<br>Duração: ${t.hours}${t.role === 'BLOCK' ? 'h' : 'h'}`;
+                        };
+                        bar.onmouseout = () => dom.tooltip.style.display = 'none';
+                        dom.ganttBarsLayer.appendChild(bar);
+                    }
+                    const line = document.createElement('div'); line.style.position = 'absolute'; line.style.left = '0'; line.style.width = '100%'; line.style.height = '1px';
+                    line.style.background = 'rgba(0,0,0,0.05)'; line.style.top = ((currentRowY + 1) * 40) + 'px';
+                    dom.ganttBarsLayer.appendChild(line);
+                    currentRowY++;
+                });
+            });
+            dom.ganttBgGrid.style.height = (currentRowY * 40) + 'px';
+        }
+    </script>
+</body>
+
+</html>
