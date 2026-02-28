@@ -665,6 +665,12 @@
             </div>
         </div>
         <div class="header-right">
+            <!-- NOVOS BOTÕES DE FÉRIAS -->
+            <button class="btn-import" style="background:#f39c12;" onclick="openImportVacationGuide()">🏖️ Importar
+                Férias</button>
+            <button class="btn-jira" style="background:#d35400;" onclick="exportJiraVacationTimeline()">📄 Jira
+                Férias</button>
+            <div style="width:1px; background:#ddd; height:30px; margin:0 5px;"></div>
             <button class="btn-import" onclick="openImportGuide()">📂 Importar CSV</button>
             <button class="btn-export" onclick="exportToCSV()">💾 Exportar</button>
             <button class="btn-jira" onclick="exportJiraTimeline()">📄 Jira Visual</button>
@@ -672,6 +678,8 @@
                 Extra</button>
         </div>
         <input type="file" id="fileInput" accept=".csv" style="display: none;" onchange="handleFileSelect(event)">
+        <input type="file" id="fileInputVacation" accept=".csv" style="display: none;"
+            onchange="handleVacationFileSelect(event)">
     </header>
 
     <div id="capacity-banner"></div>
@@ -842,7 +850,59 @@
         </div>
     </div>
 
-    <footer>© 2026 Tech Gantt Intelligence - v35.17 (Capacity Export)</footer>
+    <div id="importVacationGuideModal" class="modal">
+        <div class="modal-content">
+            <h3>🏖️ Guia de Importação de Férias</h3>
+            <p>O arquivo CSV de férias deve conter as seguintes colunas obrigatórias:</p>
+            <div
+                style="background:#f8f9fa; padding:10px; border:1px solid #ddd; border-radius:4px; font-family:monospace; font-size:11px; margin-bottom:15px;">
+                <strong>Cabeçalho:</strong><br>
+                Papel, Nome, Data Inicio, Data Fim<br><br>
+                <strong>Exemplo:</strong><br>
+                DEV, João Silva, 10/01/2026, 30/01/2026<br>
+                QA, Maria Souza, 05/02/2026, 20/02/2026
+            </div>
+            <ul class="rule-list">
+                <li><strong>Separador:</strong> vírgula (,) ou ponto-e-vírgula (;).</li>
+                <li><strong>Datas:</strong> Formato dd/mm/aaaa ou aaaa-mm-dd.</li>
+            </ul>
+            <div style="text-align:right; margin-top:20px;">
+                <button onclick="triggerVacationFileSelect()"
+                    style="background:var(--brand-blue); border:none; padding:8px 16px;">Entendi, Selecionar
+                    Arquivo</button>
+                <button onclick="document.getElementById('importVacationGuideModal').style.display='none'"
+                    style="background:#aaa; border:none; padding:8px 16px; margin-left:10px;">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="jiraVacationExportModal" class="modal">
+        <div class="modal-content" style="width: 900px; max-width:95vw;">
+            <h3>Visão e Código HTML - Férias (Jira)</h3>
+            <div style="display:flex; gap:15px; margin-bottom:10px; height: 400px;">
+                <div style="flex:1; display:flex; flex-direction:column;">
+                    <label style="font-size:12px; font-weight:bold; margin-bottom:5px;">Preview da Tabela:</label>
+                    <div id="vacationPreviewArea"
+                        style="flex:1; border:1px solid #ccc; overflow:auto; padding:10px; background:#f4f6f8;"></div>
+                </div>
+                <div style="flex:1; display:flex; flex-direction:column;">
+                    <label style="font-size:12px; font-weight:bold; margin-bottom:5px;">Código para Jira:</label>
+                    <textarea id="jiraVacationCodeOutput"
+                        style="flex:1; font-family:monospace; border:1px solid #ccc; padding:8px; font-size:11px; resize:none;"
+                        readonly></textarea>
+                </div>
+            </div>
+            <div style="text-align:right;">
+                ```html
+                <button onclick="copyJiraVacationCode()"
+                    style="background:var(--brand-blue); border:none; padding:8px 16px;">Copiar Código</button>
+                <button onclick="document.getElementById('jiraVacationExportModal').style.display='none'"
+                    style="background:#aaa; border:none; padding:8px 16px; margin-left:10px;">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>&copy; 2026 Tech Gantt Intelligence - v36.16 (Importação de Férias)</footer>
 
     <script>
         // --- ASSINATURA DO DESENVOLVEDOR (NÃO REMOVER) ---
@@ -2042,6 +2102,363 @@
             });
             dom.ganttBgGrid.style.height = (currentRowY * 40) + 'px';
         }
+
+        // --- INÍCIO DA LÓGICA DE FÉRIAS (VACATIONS) ---
+        let vacations = [];
+
+        function makeVacationDate(str) {
+            if (!str || str.trim() === '') return null;
+            let d, m, y;
+            if (str.includes('/')) {
+                const parts = str.split('/');
+                [d, m, y] = parts.map(Number);
+            } else if (str.includes('-')) {
+                const parts = str.split('-');
+                [y, m, d] = parts.map(Number);
+            } else {
+                return null;
+            }
+
+            // Adjust 2-digit years natively without modifying global scope
+            if (y < 100) y += 2000;
+            // Also Fix Javascript Date object weirdness
+            if (y < 2000 && y >= 1900 && String(y).length === 2) {
+                // If it already converted '26' into 1926 somewhere upstream
+                y += 100;
+            }
+            return new Date(y, m - 1, d, 0, 0, 0);
+        }
+
+        function formatNameAsCapitals(nameStr) {
+            if (!nameStr) return "";
+            const lowerWords = ['de', 'da', 'do', 'das', 'dos', 'e'];
+            return nameStr.toLowerCase().split(' ').map((word, index) => {
+                if (index > 0 && lowerWords.includes(word)) {
+                    return word;
+                }
+                if (word.length > 0) {
+                    return word[0].toUpperCase() + word.slice(1);
+                }
+                return word;
+            }).join(' ');
+        }
+
+        function openImportVacationGuide() { document.getElementById('importVacationGuideModal').style.display = 'flex'; }
+        function triggerVacationFileSelect() {
+            document.getElementById('importVacationGuideModal').style.display = 'none';
+            document.getElementById('fileInputVacation').click();
+        }
+
+        function handleVacationFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => processVacationCSVData(e.target.result);
+            reader.readAsText(file, "ISO-8859-1");
+            event.target.value = '';
+        }
+
+        function processVacationCSVData(rawText) {
+            try {
+                let cleanText = rawText.replace(/^\uFEFF/, '');
+                const lines = cleanText.trim().split('\n');
+                if (lines.length === 0) return;
+
+                const header = lines[0];
+                const separator = (header.match(/;/g) || []).length > (header.match(/,/g) || []).length ? ';' : ',';
+
+                let newVacations = [];
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    const row = parseCSVLine(line, separator);
+                    if (row.length < 4) continue;
+
+                    const papel = row[0].trim();
+                    const nomeStr = row[1].trim();
+                    const startRaw = row.length > 2 ? row[2].trim() : '';
+                    const endRaw = row.length > 3 ? row[3].trim() : '';
+
+                    const nome = formatNameAsCapitals(nomeStr);
+                    const startDate = makeVacationDate(startRaw);
+                    const endDate = makeVacationDate(endRaw);
+
+                    if (papel && nome) {
+                        const hasDates = !!(startDate && endDate);
+                        newVacations.push({
+                            papel,
+                            nome,
+                            start: startDate,
+                            end: endDate,
+                            hasDates
+                        });
+                    }
+                }
+                vacations = newVacations;
+                if (vacations.length > 0) {
+                    alert("Férias importadas com sucesso! (" + vacations.length + " registros).");
+                    exportJiraVacationTimeline();
+                } else {
+                    alert("Nenhum dado de férias válido encontrado.");
+                }
+            } catch (e) {
+                alert("Erro ao processar CSV de férias.");
+                console.error(e);
+            }
+        }
+
+        function exportJiraVacationTimeline() {
+            if (vacations.length === 0) { alert("Sem dados de férias."); return; }
+
+            // 1. Sort by chronological start date and alphabetically by name, grouping "no dates" at the end
+            vacations.sort((a, b) => {
+                if (a.hasDates && !b.hasDates) return -1;
+                if (!a.hasDates && b.hasDates) return 1;
+                if (!a.hasDates && !b.hasDates) return a.nome.localeCompare(b.nome); // Ordem alfabética para sem férias
+
+                const timeDiff = a.start.getTime() - b.start.getTime();
+                if (timeDiff !== 0) return timeDiff;
+                return a.nome.localeCompare(b.nome);
+            });
+
+            // 2. Set Min and Max to start and end of the current year
+            let baseYear = new Date().getFullYear();
+            const firstValid = vacations.find(v => v.hasDates);
+            if (firstValid) {
+                baseYear = firstValid.start.getFullYear();
+                if (baseYear < 2000 || baseYear > 3000) baseYear = new Date().getFullYear();
+            }
+
+            // Set grid limits from Jan 1st to Dec 31st of baseYear
+            let minD = new Date(baseYear, 0, 1);
+            let maxD = new Date(baseYear, 11, 31);
+
+            minD.setHours(0, 0, 0, 0); maxD.setHours(0, 0, 0, 0);
+
+            const totalDays = Math.ceil((maxD - minD) / 86400000) + 1;
+            const pxDay = 24;
+            const pxWeek = pxDay * 7;
+            const totalWidth = totalDays * pxDay;
+
+
+
+            let headerMonths = '';
+            let headerWeeks = '';
+
+            const monthNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+            let currentMonth = minD.getMonth();
+            let monthStartCol = 0;
+
+            for (let i = 0; i < totalDays; i++) {
+                const d = addDays(minD, i);
+
+                if (d.getMonth() !== currentMonth || i === totalDays - 1) {
+                    let w = (i - monthStartCol) * pxDay;
+                    if (i === totalDays - 1 && d.getMonth() === currentMonth) { w += pxDay; }
+                    // Fix year on header logic as well
+                    let drawYear = addDays(minD, monthStartCol).getFullYear();
+                    headerMonths += `<div style="position:absolute; left:${monthStartCol * pxDay}px; width:${w}px; border-right:1px solid #ccc; text-align:center; font-weight:bold; color:#444; background:#f0f2f5; height:20px; line-height:20px;">${monthNames[currentMonth]} ${drawYear}</div>`;
+                    currentMonth = d.getMonth();
+                    monthStartCol = i;
+                }
+
+                if (d.getDay() === 1) {
+                    headerWeeks += `<div style="position:absolute; left:${i * pxDay}px; width:${pxWeek}px; border-right:1px solid #ccc; text-align:center; font-size:10px; color:#666; height:20px; line-height:20px; top:20px;">${d.getDate()} - ${addDays(d, 6).getDate()}</div>`;
+                }
+            }
+
+            let html = `
+<meta charset="UTF-8">
+<style>
+    ::-webkit-scrollbar { height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+    
+    * { box-sizing: border-box; font-family: 'Roboto', Arial, sans-serif; font-size:13px; }
+    body { background-color: #f4f6f8; padding: 5px; margin:0; }
+    
+    .v-export-box { background: white; border-radius: 6px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); width: 100%; border-top: 4px solid #8e44ad; }
+    .v-title-area { padding: 15px; border-bottom: 1px solid #eee; background: #fff; border-radius: 6px 6px 0 0; }
+    .v-outer-wrapper { width: 100%; overflow-x: auto; overflow-y: hidden; }
+    .v-container { padding: 15px; width: max-content; min-width: 100%; }
+    .v-grid-wrapper { display: flex; flex-direction: column; width: ${totalWidth + 350}px; padding-bottom: 20px; }
+
+    .v-row { display: flex; align-items: center; border-bottom: 1px solid #eee; height: 35px; position: relative; width: 100%; }
+    .v-row:hover { background: #fafafa; }
+    
+    .v-left { width: 350px; min-width: 350px; border-right: 2px solid #ddd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 5px; color: #444; z-index: 2; background: inherit; position: sticky; left: 0; display: flex; align-items: center; gap: 10px; }
+    .v-right { position: relative; flex: 1; height: 100%; min-width: ${totalWidth}px; overflow: hidden; }
+    
+    .v-header { height: 40px; background: #fff; border-bottom: 2px solid #ccc; align-items:flex-end; position: relative; z-index: 10; }
+    .v-header .v-left { z-index: 11; }
+    .v-day-grid { position:absolute; top:0; height:100%; width:${pxDay}px; border-right:1px solid #f0f0f0; }
+    .v-wk { background: repeating-linear-gradient(45deg, #fcfcfc, #fcfcfc 2px, #f0f0f0 2px, #f0f0f0 4px); border-right:1px solid #e0e0e0; }
+    
+    .v-bar { position: absolute; height: 18px; top: 8px; border-radius: 4px; color: white; font-size: 11px; font-weight:bold; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.2); cursor: help; }
+    .v-bar-past { background: #95a5a6; } /* Cinza */
+    .v-bar-active { background: #27ae60; } /* Verde - Cor Ativa */
+    .v-bar-future { background: linear-gradient(90deg, #9b59b6, #8e44ad); } /* Lilás - Futuro */
+    
+    .v-role-pill { font-size:10px; font-weight:bold; background:#eee; padding:2px 6px; border-radius:10px; color:#555; }
+    .v-role-dev { background: #2b7ae6; color: white; }
+    .v-role-qa { background: #00897b; color: white; }
+</style>
+<div class="v-export-box">
+    <div class="v-title-area">
+        <h2 style="margin:0; color:#8e44ad; font-size:20px;">Cronograma de Férias / Ausências Programadas <span style="font-size:12px; color:#999; font-weight:normal; margin-left:10px;">Atualizado em ${new Date().toLocaleDateString('pt-BR')}</span></h2>
+        <div style="display:flex; gap:15px; margin-top:10px; font-size:11px; align-items:center; color:#555;">
+            <div style="display:flex; align-items:center; gap:5px;"><div style="width:14px; height:14px; border-radius:3px; background:#27ae60;"></div> Em Andamento</div>
+            <div style="display:flex; align-items:center; gap:5px;"><div style="width:14px; height:14px; border-radius:3px; background:linear-gradient(90deg, #9b59b6, #8e44ad);"></div> Programado</div>
+            <div style="display:flex; align-items:center; gap:5px;"><div style="width:14px; height:14px; border-radius:3px; background:#95a5a6;"></div> Passado</div>
+        </div>
+    </div>
+<div class="v-outer-wrapper">
+<div class="v-container">
+    <div class="v-grid-wrapper">
+        <div class="v-row v-header">
+            <div class="v-left" style="height:40px; justify-content: space-between; padding:0 10px; font-weight:bold;"><span>Papel</span> <span>Nome</span></div>
+            <div class="v-right">
+                ${headerMonths}
+                ${headerWeeks}
+            </div>
+        </div>`;
+
+            const fmtShort = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            // Group by name keeping the sorted order of `vacations` array
+            const nomesListados = [];
+            const dadosPorPessoa = {};
+
+            vacations.forEach(v => {
+                const arrNome = v.nome;
+                if (!nomesListados.includes(arrNome)) {
+                    nomesListados.push(arrNome);
+                    dadosPorPessoa[arrNome] = [];
+                }
+                dadosPorPessoa[arrNome].push(v);
+            });
+
+            nomesListados.forEach(nome => {
+                const periodos = dadosPorPessoa[nome];
+                // Papel will be derived from the first registered record of this person
+                const papel = periodos[0].papel;
+
+                let rawPapel = papel.toUpperCase();
+                let roleClass = 'v-role-pill';
+                let badgeText = papel;
+                let papelSuffix = '';
+
+                if (rawPapel.startsWith('DEV')) {
+                    roleClass += ' v-role-dev';
+                    badgeText = 'DEV';
+                    papelSuffix = papel.substring(3).trim();
+                } else if (rawPapel.startsWith('QA')) {
+                    roleClass += ' v-role-qa';
+                    badgeText = 'QA';
+                    papelSuffix = papel.substring(2).trim();
+                }
+
+                let periodosText = "A definir";
+                let isPendente = false;
+
+                const pComDatas = periodos.filter(p => p.hasDates);
+                if (pComDatas.length > 0) {
+                    periodosText = pComDatas.map(p => `${fmtShort(p.start)} a ${fmtShort(p.end)}`).join(' | ');
+                } else {
+                    isPendente = true;
+                }
+
+                const tooltipTexto = isPendente ? "Sem período de férias programado" : `Férias: ${periodosText}`;
+
+                html += `
+            <div class="v-row" style="background: #fff;">
+                <div class="v-left" style="padding-left:10px;" title="${tooltipTexto}">
+                    <span class="${roleClass}" title="${papel}">${badgeText}</span>
+                    <span style="font-weight:500; ${isPendente ? 'color:#888; font-style:italic;' : ''}">${nome}</span>
+                </div>
+                <div class="v-right">`;
+
+                for (let i = 0; i < totalDays; i++) {
+                    const d = addDays(minD, i);
+                    const isWk = !isWorkingDay(d);
+                    html += `<div class="v-day-grid ${isWk ? 'v-wk' : ''}" style="left:${i * pxDay}px;"></div>`;
+                }
+
+                periodos.forEach(p => {
+                    if (!p.hasDates) return;
+                    const diffS = Math.floor((p.start - minD) / 86400000);
+                    const diffE = Math.floor((p.end - minD) / 86400000);
+                    let w = (diffE - diffS + 1) * pxDay;
+                    if (w < 0) w = 0;
+
+                    // Calculate total days
+                    const totalVacationDays = Math.ceil(Math.abs(p.end - p.start) / (1000 * 60 * 60 * 24)) + 1;
+                    const tooltipLabel = `Férias: ${fmtShort(p.start)} a ${fmtShort(p.end)} (${totalVacationDays} dias)`;
+
+                    // Determine Text to show inside the bar (Total Days)
+                    const barLabel = `${totalVacationDays}d`;
+
+                    // Determine Color based on current date
+                    let barColorClass = 'v-bar-future';
+                    if (p.end < today) {
+                        barColorClass = 'v-bar-past';
+                    } else if (p.start <= today && p.end >= today) {
+                        barColorClass = 'v-bar-active';
+                    }
+
+                    // Only show bars that actually fall inside the rendered year timeline
+                    if (diffE >= 0 && diffS < totalDays) {
+                        let finalLeft = diffS * pxDay;
+                        let finalWidth = w - 2;
+
+                        // Clip to boundaries (if it spans past the year)
+                        if (diffS < 0) {
+                            finalWidth -= Math.abs(diffS) * pxDay;
+                            finalLeft = 0;
+                        }
+
+                        html += `<div class="v-bar ${barColorClass}" style="left:${finalLeft}px; width:${finalWidth}px;" title="${tooltipLabel}">${barLabel}</div>`;
+                    }
+                });
+
+                html += `</div></div>`;
+            });
+
+            html += `</div></div></div>`;
+
+            // Adiciona script para scroll automático para o mês atual
+            const todayScroll = new Date();
+            const daysFromStart = Math.floor((todayScroll - minD) / 86400000);
+            const scrollTargetPx = daysFromStart > 0 ? (daysFromStart * pxDay) - 100 : 0;
+
+            html += `
+<sc` + `ript>
+    setTimeout(() => {
+        const wrapper = document.querySelector('.v-outer-wrapper');
+        if(wrapper) wrapper.scrollLeft = ${scrollTargetPx};
+    }, 100);
+</sc` + `ript>
+</div>
+</div>
+`;
+
+            document.getElementById('jiraVacationCodeOutput').value = html;
+            document.getElementById('vacationPreviewArea').innerHTML = html;
+            document.getElementById('jiraVacationExportModal').style.display = 'flex';
+        }
+
+        function copyJiraVacationCode() {
+            const copyText = document.getElementById("jiraVacationCodeOutput");
+            copyText.select();
+            copyText.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(copyText.value).then(() => {
+                alert("Código de Férias copiado! Cole no gadget 'Texto' ou 'HTML' do Jira.");
+            });
+        }
+        // --- FIM DA LÓGICA DE FÉRIAS (VACATIONS) ---
     </script>
 </body>
 
